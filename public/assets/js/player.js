@@ -484,7 +484,7 @@
   });
 
   document.addEventListener('click', async event => {
-    const button = closestElement(event.target, '[data-preview]');
+    const button = event.target instanceof Element ? event.target.closest('[data-preview]') : null;
     if (!button) return;
     event.preventDefault();
     try { await loadTrack(button); }

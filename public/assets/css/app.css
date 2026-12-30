@@ -556,3 +556,55 @@ body:has(.audio-player:not([hidden])) .site-footer{bottom:86px}
 .site-footer{position:static!important;left:auto;right:auto;bottom:auto;z-index:auto;margin-top:0;flex:none}
 body:has(.audio-player:not([hidden])) .site-footer{bottom:auto}
 @media(max-width:900px){.site-footer{left:auto;padding:18px 14px}body:has(.audio-player:not([hidden])) .site-footer{bottom:auto}}
+body:has(> .site-backdrop) {
+  isolation: isolate;
+}
+
+.site-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: .38;
+  pointer-events: none;
+}
+
+.site-background-preview {
+  display: block;
+  width: min(100%, 24rem);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+
+body:has(> .site-backdrop) .sidebar {
+  background: linear-gradient(180deg, rgb(9 12 18 / var(--site-surface-opacity)), rgb(7 10 15 / var(--site-surface-opacity)));
+  backdrop-filter: blur(4px);
+}
+
+body:has(> .site-backdrop) .topbar {
+  background: rgb(7 9 14 / var(--site-surface-opacity));
+  backdrop-filter: blur(6px);
+}
+
+body:has(> .site-backdrop) .panel {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel2) var(--site-surface-opacity), transparent), color-mix(in srgb, var(--panel) var(--site-surface-opacity), transparent));
+}
+
+body:has(> .site-backdrop) .release-card {
+  background: linear-gradient(180deg, rgb(20 25 34 / var(--site-surface-opacity)), rgb(16 20 26 / var(--site-surface-opacity)));
+}
+
+
+.site-backdrop[src$="/vinyl-background.jpg"] {
+  opacity: .66;
+}
+
+body:has(> .site-backdrop) .hero {
+  background: linear-gradient(90deg, rgb(5 10 22 / var(--site-surface-opacity)), rgb(5 17 42 / var(--site-surface-opacity)) 55%, rgb(7 10 16 / var(--site-surface-opacity)));
+}

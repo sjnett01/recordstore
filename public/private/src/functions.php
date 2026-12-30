@@ -75,6 +75,7 @@ function artist_public_slug(array $artist): string { $slug=slugify((string)($art
 function parse_artist_credit_names(string $credit): array { $credit=trim(preg_replace('/\s+/',' ',$credit)??$credit);if($credit==='')return []; $parts=preg_split('/\s+(?:x|×|&|vs\.?|feat\.?|ft\.?|featuring)\s+/iu',$credit,-1,PREG_SPLIT_NO_EMPTY)?:[$credit];$out=[];foreach($parts as $part){$part=trim($part," \t\n\r\0\x0B,;-");if($part!==''&&!in_array(mb_strtolower($part),array_map('mb_strtolower',$out),true))$out[]=$part;}return $out; }
 function artist_credit_name_matches(string $artistName,array $creditNames): bool { $needle=mb_strtolower(trim(preg_replace('/\s+/',' ',$artistName)??$artistName));foreach($creditNames as $name){if($needle===mb_strtolower(trim((string)$name)))return true;}return false; }
 function track_artist_credit(array $track): string { static $cache=[]; $id=(int)($track['id']??$track['track_id']??0);$fallback=trim((string)($track['artist_name']??''));if($id<=0)return $fallback;if(isset($cache[$id]))return $cache[$id];try{$st=$GLOBALS['pdo']->prepare("SELECT a.name FROM track_artists ta JOIN artists a ON a.id=ta.artist_id WHERE ta.track_id=? ORDER BY ta.sort_order,ta.artist_id");$st->execute([$id]);$names=$st->fetchAll(PDO::FETCH_COLUMN);$cache[$id]=$names?implode(' x ',array_map('strval',$names)):$fallback;}catch(Throwable $ignored){$cache[$id]=$fallback;}return $cache[$id]; }
+function track_artist_links(array $track): string { static $cache=[]; $id=(int)($track['id']??$track['track_id']??0); if($id<=0)return e((string)($track['artist_name']??'')); if(!isset($cache[$id])){try{$st=$GLOBALS['pdo']->prepare("SELECT a.name,a.slug FROM track_artists ta JOIN artists a ON a.id=ta.artist_id WHERE ta.track_id=? ORDER BY ta.sort_order,ta.artist_id");$st->execute([$id]);$cache[$id]=$st->fetchAll();}catch(Throwable $ignored){$cache[$id]=[];}} if(!$cache[$id])return e(track_artist_credit($track)); $links=[]; foreach($cache[$id] as $artist){$links[]='<a href="'.e(url('artists/'.rawurlencode(artist_public_slug($artist)))).'">'.e((string)$artist['name']).'</a>';} return implode(' <span class="artist-credit-separator">x</span> ',$links); }
 function artist_credit_from_ids(array $ids): string { $ids=array_values(array_unique(array_filter(array_map('intval',$ids))));if(!$ids)return '';try{$ph=implode(',',array_fill(0,count($ids),'?'));$st=$GLOBALS['pdo']->prepare("SELECT id,name FROM artists WHERE id IN ($ph)");$st->execute($ids);$byId=[];foreach($st->fetchAll() as $row)$byId[(int)$row['id']]=(string)$row['name'];$names=[];foreach($ids as $id)if(isset($byId[$id]))$names[]=$byId[$id];return implode(' x ',$names);}catch(Throwable $ignored){return '';}}
 function track_artist_ids(int $trackId): array { if($trackId<=0)return []; try{$st=$GLOBALS['pdo']->prepare('SELECT artist_id FROM track_artists WHERE track_id=? ORDER BY sort_order,artist_id');$st->execute([$trackId]);$ids=array_map('intval',$st->fetchAll(PDO::FETCH_COLUMN));if($ids)return $ids;$st=$GLOBALS['pdo']->prepare('SELECT artist_id FROM tracks WHERE id=?');$st->execute([$trackId]);$primary=(int)($st->fetchColumn()?:0);return $primary?[$primary]:[];}catch(Throwable $ignored){return [];} }
 
@@ -165,6 +166,21 @@ function request_newsletter_subscription(string $email, ?int $userId=null, strin
     try{send_store_mail($email,'Confirm '.site_name().' release updates','Please confirm your subscription by visiting: '.url('newsletter.php?confirm='.$token)."\n\nIf you did not request this, you can ignore this email.");}catch(Throwable $mailError){error_log('Newsletter confirmation email failed: '.$mailError->getMessage());}
     return 'Check your inbox to confirm your release updates subscription.';
 }
+function site_background_transparency(): int {
+    return max(0, min(70, (int)store_setting('theme_background_transparency', '40')));
+}
+
+function site_background_url(): ?string {
+    $background = store_setting('theme_background_image', '');
+    if ($background === 'vinyl') {
+        return asset_url('assets/images/vinyl-background.jpg');
+    }
+    if (preg_match('~\Abackgrounds/site-background-[a-f0-9]{14}\.(?:jpg|png|webp)\z~', (string)$background)) {
+        return artwork_url($background);
+    }
+    return null;
+}
+
 function layout_header(string $title=''): void {
     global $config,$pdo;
     $u=user(); $cartCount=cart_count(); $page=current_path(); $name=site_name(); $shellState=$u ? 'user-'.(int)$u['id'].'-'.(!empty($u['is_admin'])?'admin':'customer').'-'.(!empty($u['is_artist'])?'artist':'shopper') : 'guest'; $metaContext=$GLOBALS['page_meta']??[]; $metaTitle=$title ? $title.' | '. $name : $name; $requestPath=(string)(parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)??'/'); $canonicalUrl=url(ltrim($requestPath,'/')); $metaDescription=(string)($metaContext['description']??($title ? $title.' on '. $name : $name.' digital music store')); $metaImage=(string)($metaContext['image']??url('assets/images/brand-orb.svg')); $metaImageAlt=(string)($metaContext['image_alt']??$metaTitle); $metaImageType=(string)($metaContext['image_type']??'image/svg+xml'); $metaType=(string)($metaContext['type']??'website'); $metaStructured=$metaContext['structured']??null;
@@ -172,7 +188,10 @@ function layout_header(string $title=''): void {
     <meta name="theme-color" content="<?=e(site_theme()['bg'])?>"><style>:root{--bg:<?=e(site_theme()['bg'])?>;--panel:<?=e(site_theme()['panel'])?>;--text:<?=e(site_theme()['text'])?>;--muted:<?=e(site_theme()['muted'])?>;--purple:<?=e(site_theme()['accent'])?>;--purple2:<?=e(site_theme()['accent2'])?>;font-family:<?=e(site_theme()['font'])?>;--heading-font:<?=e(site_theme()['heading_font'])?>;--ui-font:<?=e(site_theme()['ui_font'])?>;--mono-font:<?=e(site_theme()['mono_font'])?>;--display-font:<?=e(site_theme()['display_font'])?>;--section-font:<?=e(site_theme()['section_font'])?>;--card-font:<?=e(site_theme()['card_font'])?>;--meta-font:<?=e(site_theme()['meta_font'])?>;--label-font:<?=e(site_theme()['label_font'])?>;--button-font:<?=e(site_theme()['button_font'])?>}.hero h1{font-family:var(--display-font)}.section-title h1,.section-title h2{font-family:var(--section-font)}.release-info h3,.track-row h3{font-family:var(--card-font)}.hero p,.release-info p,.track-row small,.player-meta span{font-family:var(--meta-font)}.kicker,.eyebrow,.nav{font-family:var(--label-font)}.button,button{font-family:var(--button-font)}input,textarea,select{font-family:var(--ui-font)}h1,h2,h3{font-family:var(--heading-font)}code{font-family:var(--mono-font)}</style><meta name="description" content="<?=e($metaDescription)?>"><link rel="canonical" href="<?=e($canonicalUrl)?>"><meta property="og:site_name" content="<?=e($name)?>"><meta property="og:locale" content="en_GB"><meta property="og:title" content="<?=e($metaTitle)?>"><meta property="og:description" content="<?=e($metaDescription)?>"><meta property="og:url" content="<?=e($canonicalUrl)?>"><meta property="og:type" content="<?=e($metaType)?>"><meta property="og:image" content="<?=e($metaImage)?>"><meta property="og:image:alt" content="<?=e($metaImageAlt)?>"><meta property="og:image:type" content="<?=e($metaImageType)?>"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="<?=e($metaTitle)?>"><meta name="twitter:description" content="<?=e($metaDescription)?>"><meta name="twitter:image" content="<?=e($metaImage)?>"><?php if($metaStructured):?><script type="application/ld+json"><?=json_encode($metaStructured,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP)?></script><?php endif;?><script>window.pagespeed=window.pagespeed||{};window.pagespeed.CriticalImages=window.pagespeed.CriticalImages||{checkImageForCriticality:function(){}};</script>
     <title><?=e($metaTitle)?></title>
     <link rel="icon" href="<?=e(asset_url('assets/images/favicon.svg'))?>" type="image/svg+xml">
-    <link rel="stylesheet" href="<?=e(asset_url('assets/css/app.css?v=1.13.65'))?>"></head><body data-app-name="<?=e($name)?>" data-store-key="<?=e(store_identifier($name))?>">
+    <link rel="stylesheet" href="<?=e(asset_url('assets/css/app.css?v=1.13.68'))?>"></head><body<?php if (($background = site_background_url()) !== null): ?> style="--site-surface-opacity:<?=100 - site_background_transparency()?>%"<?php endif; ?> data-preview-analytics-url="<?=e(url('preview-analytics.php'))?>" data-app-name="<?=e($name)?>" data-store-key="<?=e(store_identifier($name))?>">
+    <?php if ($background !== null): ?>
+      <img class="site-backdrop" src="<?=e($background)?>" alt="" aria-hidden="true" fetchpriority="low">
+    <?php endif; ?>
     <div class="shell"><aside class="sidebar">
       <a class="brand" href="<?=e(url(''))?>"><img src="<?=e(asset_url('assets/images/logo.svg'))?>" alt=""><span class="brand-name"><?=e($name)?></span></a>
       <button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobileSiteNav"><span class="mobile-menu-icon">☰</span><span>Menu</span></button>
@@ -214,7 +233,7 @@ function layout_footer(): void { ?>
       </div>
       <div class="player-controls"><button id="playerBack" class="player-icon" aria-label="Restart preview" title="Restart">↶</button><button id="playerToggle" class="player-toggle" aria-label="Play or pause preview">▶</button><button id="playerMute" class="player-icon" aria-label="Mute preview" title="Mute">◕</button></div><button id="playerClose" class="player-close" type="button" aria-label="Close preview player" title="Close preview player">×</button>
     </div>
-    <script src="<?=e(asset_url('assets/js/app.js?v=1.13.58'))?>"></script><script src="<?=e(asset_url('assets/js/player.js?v=1.13.58'))?>"></script></body></html><?php }
+    <script src="<?=e(asset_url('assets/js/app.js?v=1.13.62'))?>"></script><script src="<?=e(asset_url('assets/js/player.js?v=1.13.68'))?>"></script></body></html><?php }
 
 function track_artwork_path(array $t): ?string {
     return $t['track_artwork_path'] ?? $t['artwork_path'] ?? $t['release_artwork_path'] ?? null;
@@ -520,7 +539,7 @@ function smtp_send_message(array $settings,string $to,string $subject,string $bo
     if($htmlBody!==null&&$htmlBody!==''){$boundary='=_'.bin2hex(random_bytes(12));$headers[]='Content-Type: multipart/alternative; boundary="'.$boundary.'"';$message="--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n".str_replace("\n","\r\n",str_replace(["\r\n","\r"],"\n",$body))."\r\n--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n".str_replace("\n","\r\n",str_replace(["\r\n","\r"],"\n",$htmlBody))."\r\n--$boundary--";}else{$headers[]='Content-Type: text/plain; charset=UTF-8';$message=$body;}
     if(!mail($to,mail_header_value($subject),$message,implode("\r\n",$headers)))throw new RuntimeException('The local mail server did not accept the message.');try{$pdo->prepare('INSERT INTO mail_log(recipient_email,template_key,subject,status) VALUES(?,?,?,?)')->execute([$to,null,$subject,'sent']);}catch(Throwable $ignored){}
 }function otp_cleanup(): void { global $pdo; try{$pdo->exec("DELETE FROM auth_otp_challenges WHERE expires_at < DATE_SUB(NOW(), INTERVAL 1 DAY) OR used_at < DATE_SUB(NOW(), INTERVAL 1 DAY)");}catch(Throwable $e){} }
-function request_email_otp(string $email,string $purpose,?string $displayName=null): bool {
+function request_email_otp(string $email,string $purpose,?string $displayName=null,?int &$challengeId=null): bool {
     global $pdo,$config;
     $email=strtolower(trim($email));if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new RuntimeException('Enter a valid email address.');
     if(!in_array($purpose,['login','register'],true))throw new RuntimeException('Invalid verification request.');
@@ -534,19 +553,29 @@ function request_email_otp(string $email,string $purpose,?string $displayName=nu
     $code=(string)random_int(100000,999999);$hash=password_hash($code,PASSWORD_DEFAULT);$expires=date('Y-m-d H:i:s',time()+600);
     $pdo->prepare('INSERT INTO auth_otp_challenges(email,user_id,purpose,display_name,code_hash,expires_at) VALUES(?,?,?,?,?,?)')->execute([$email,$userId,$purpose,$displayName,$hash,$expires]);
     $name=site_name();
+
+    $challengeId=(int)$pdo->lastInsertId();
     $action=$purpose==='register'?'verify your new account':'sign in';
     $body="Your {$name} verification code is:\n\n{$code}\n\nUse this code to {$action}. It expires in 10 minutes.\n\nIf you did not request this code, you can ignore this email.";
     send_store_mail($email,$name.' verification code',$body);
     return true;
 }
-function verify_email_otp(string $email,string $purpose,string $code): ?array {
+function verify_email_otp(string $email,string $purpose,string $code,?int $challengeId=null): ?array {
     global $pdo;
     $email=strtolower(trim($email));$code=trim($code);
     if(!preg_match('/^\d{6}$/',$code))return null;
-    $st=$pdo->prepare("SELECT * FROM auth_otp_challenges WHERE email=? AND purpose=? AND used_at IS NULL AND expires_at>NOW() ORDER BY id DESC LIMIT 1");$st->execute([$email,$purpose]);$row=$st->fetch();
+    $sql='SELECT * FROM auth_otp_challenges WHERE email=? AND purpose=? AND used_at IS NULL AND expires_at>NOW()';
+    $params=[$email,$purpose];
+    if ($challengeId !== null) {
+        $sql.=' AND id=?';
+        $params[]=$challengeId;
+    }
+    $st=$pdo->prepare($sql.' ORDER BY id DESC LIMIT 1');
+    $st->execute($params);
+    $row=$st->fetch();
     if(!$row || (int)$row['attempts']>=5)return null;
     if(!password_verify($code,$row['code_hash'])){$pdo->prepare('UPDATE auth_otp_challenges SET attempts=attempts+1 WHERE id=?')->execute([$row['id']]);return null;}
-    $pdo->prepare('UPDATE auth_otp_challenges SET used_at=NOW() WHERE id=?')->execute([$row['id']]);return $row;
+    $consume=$pdo->prepare('UPDATE auth_otp_challenges SET used_at=NOW() WHERE id=? AND used_at IS NULL AND expires_at>NOW() AND attempts<5');$consume->execute([$row['id']]);return $consume->rowCount()===1 ? $row : null;
 }
 
 function payment_gateway(): string { return store_setting('payment_gateway','paypal') ?: 'paypal'; }
@@ -734,6 +763,50 @@ function security_token_hash(string $token): string { return hash('sha256',$toke
 function security_session_hash(): string { return hash('sha256',session_id()); }
 function record_user_session(int $userId): void { global $pdo;try{$pdo->prepare('INSERT INTO user_sessions(user_id,session_hash,expires_at,ip_address,user_agent) VALUES(?,?,DATE_ADD(NOW(),INTERVAL 30 DAY),INET6_ATON(?),?) ON DUPLICATE KEY UPDATE last_seen_at=NOW(),revoked_at=NULL')->execute([$userId,security_session_hash(),$_SERVER['REMOTE_ADDR']??null,substr((string)($_SERVER['HTTP_USER_AGENT']??''),0,512)]);}catch(Throwable $ignored){} }
 function revoke_user_session(): void { global $pdo;try{$pdo->prepare('UPDATE user_sessions SET revoked_at=NOW() WHERE session_hash=?')->execute([security_session_hash()]);}catch(Throwable $ignored){} }
+function admin_device_cookie_name(): string {
+    return session_name().'_trusted_admin';
+}
+
+function admin_device_signature(array $account, string $payload): string {
+    global $pdo;
+    $st = $pdo->prepare('SELECT setting_value FROM store_settings WHERE setting_key=?');
+    $st->execute(['admin_device_generation_'.(int)$account['id']]);
+    $key = hash('sha256', $account['admin_2fa_secret']."\n".$account['password_hash']."\n".(string)$st->fetchColumn(), true);
+    return hash_hmac('sha256', admin_device_cookie_name().':'.$payload, $key);
+}
+
+function set_admin_device_cookie(string $value, int $expires): void {
+    setcookie(admin_device_cookie_name(), $value, [
+        'expires' => $expires,
+        'path' => '/',
+        'secure' => true,
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ]);
+}
+
+function admin_device_is_trusted(array $account): bool {
+    $token = (string)($_COOKIE[admin_device_cookie_name()] ?? '');
+    if (empty($account['admin_2fa_secret']) || !preg_match('/\A([0-9]{1,18})\.([0-9]{1,12})\.([a-f0-9]{32})\.([a-f0-9]{64})\z/', $token, $parts)) {
+        return false;
+    }
+    if ($parts[1] !== (string)$account['id'] || (int)$parts[2] <= time()) {
+        return false;
+    }
+    try {
+        return hash_equals(admin_device_signature($account, implode('.', array_slice($parts, 1, 3))), $parts[4]);
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+function remember_admin_device(array $account): void {
+    if (empty($account['admin_2fa_secret'])) return;
+    $expires = time() + 30 * 86400;
+    $payload = $account['id'].'.'.$expires.'.'.bin2hex(random_bytes(16));
+    set_admin_device_cookie($payload.'.'.admin_device_signature($account, $payload), $expires);
+}
+
 function totp_base32_encode(string $value): string { $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';$bits='';foreach(str_split($value) as $char)$bits.=str_pad(decbin(ord($char)),8,'0',STR_PAD_LEFT);$out='';for($i=0;$i<strlen($bits);$i+=5){$chunk=substr($bits,$i,5);if(strlen($chunk)<5)$chunk=str_pad($chunk,5,'0');$out.=$alphabet[bindec($chunk)];}return $out; }
 function totp_base32_decode(string $value): string { $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';$value=strtoupper(preg_replace('/[^A-Z2-7]/','',$value)??'');$bits='';foreach(str_split($value) as $char){$pos=strpos($alphabet,$char);if($pos===false)continue;$bits.=str_pad(decbin($pos),5,'0',STR_PAD_LEFT);} $out='';for($i=0;$i+8<=strlen($bits);$i+=8)$out.=chr(bindec(substr($bits,$i,8)));return $out; }
 function totp_code(string $secret,?int $time=null): string { $counter=intdiv($time??time(),30);$bin=pack('N*',0,$counter);$hash=hash_hmac('sha1',$bin,totp_base32_decode($secret),true);$offset=ord($hash[19])&15;$num=((ord($hash[$offset])&127)<<24)|((ord($hash[$offset+1])&255)<<16)|((ord($hash[$offset+2])&255)<<8)|(ord($hash[$offset+3])&255);return str_pad((string)($num%1000000),6,'0',STR_PAD_LEFT); }

@@ -6,6 +6,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
     $action = (string)($_POST['action'] ?? '');
 
+    if ($action === 'admin_forget_devices' && !empty($u['is_admin'])) {
+        require_admin();
+        set_store_setting('admin_device_generation_'.(int)$u['id'], bin2hex(random_bytes(32)));
+        set_admin_device_cookie('', time() - 3600);
+        audit_event('admin_trusted_devices_revoked', (int)$u['id']);
+        $_SESSION['account_flash'] = ['message' => 'Trusted browsers cleared.', 'error' => false];
+        redirect('account.php');
+    }
+
     if ($action === 'admin_disable_2fa' && !empty($u['is_admin'])) {
         try {
             $code = (string)($_POST['code'] ?? '');
@@ -15,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$twofa || (int)$twofa['admin_2fa_enabled'] !== 1 || !totp_verify((string)$twofa['admin_2fa_secret'], $code)) {
                 throw new RuntimeException('That authenticator code is not valid.');
             }
-            $pdo->prepare('UPDATE users SET admin_2fa_enabled=0 WHERE id=?')->execute([(int)$u['id']]);
+            $pdo->prepare('UPDATE users SET admin_2fa_enabled=0,admin_2fa_secret=NULL WHERE id=?')->execute([(int)$u['id']]);
             unset($_SESSION['admin_2fa_verified']);
             $_SESSION['account_flash'] = ['message' => 'Administrator 2FA has been disabled.', 'error' => false];
         } catch (Throwable $e) {
@@ -130,7 +139,11 @@ layout_header('My Account');
 
 <?php if (!empty($u['is_admin'])): ?>
 <section class="panel account-security-panel">
-    <div class="account-history-head"><div><h2>Administrator security</h2><p class="muted">Disable administrator two-factor authentication only if you have the current authenticator code.</p></div><a class="button secondary" href="admin-2fa.php">Manage 2FA</a></div>
+    <div class="account-history-head"><div><h2>Administrator security</h2><p class="muted">Disable administrator two-factor authentication only if you have the current authenticator code.</p></div><a class="button secondary" href="admin-2fa.php">Manage 2FA</a>
+<form method="post" data-no-async>
+  <input type="hidden" name="csrf" value="<?=e(csrf_token())?>">
+  <button class="button secondary" name="action" value="admin_forget_devices">Forget trusted browsers</button>
+</form></div>
     <form method="post" class="account-security-form" data-no-async><input type="hidden" name="action" value="admin_disable_2fa"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><label>Current authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button class="button danger" type="submit">Disable administrator 2FA</button></form>
 </section>
 <?php endif; ?>

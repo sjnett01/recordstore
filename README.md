@@ -32,3 +32,11 @@ For a new installation, upload the package to the document root and open the sit
 - `private/` — private application code, configuration template, database schema and protected masters
 
 The package contains no deployment credentials, SSH automation or hosting-panel-specific scripts. Configure the database and application settings through the installer.
+
+## Backgrounds and administrator sign-in
+
+In Site Customizations, select the bundled default image, upload a background, or leave the image off. The menu and section transparency slider controls how much of the active background shows through. Fresh installations leave it off.
+
+Administrators with an authenticator sign in with their password and authenticator code. Email recovery is available after password verification. Administrators without an authenticator can choose password or email code, while customer sign-in remains email-code based. Administrators may trust a browser for 30 days after authenticator verification. Signing out clears that browser's trust, and My Account can revoke all trusted browsers.
+
+The background and browser-trust settings use the existing settings table. No new database migration is required for installations with the existing account-security schema.

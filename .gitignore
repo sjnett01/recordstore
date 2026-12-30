@@ -15,3 +15,7 @@ public/previews/*
 *.log
 .DS_Store
 Thumbs.db
+public/artwork/backgrounds/
+public/private/config.php
+public/private/masters/*
+!public/private/masters/.gitkeep
