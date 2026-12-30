@@ -84,7 +84,7 @@ elseif($_SERVER['REQUEST_METHOD']==='POST'){
         installer_sql($pdo,(string)file_get_contents($privateRoot.'/sql/schema.sql'));
         $pdo->prepare('INSERT INTO users(email,password_hash,display_name,is_admin,email_verified_at) VALUES(?,?,?,?,NOW())')->execute([$data['admin_email'],password_hash($data['admin_password'],PASSWORD_DEFAULT),$data['admin_name'],1]);
         $settings = $pdo->prepare('INSERT INTO store_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
-        foreach (['site_name' => $data['app_name'], 'theme_background_image' => '', 'theme_background_transparency' => '40'] as $key => $value) {
+        foreach (['site_name' => $data['app_name'], 'theme_background_image' => 'vinyl', 'theme_background_transparency' => '40'] as $key => $value) {
             $settings->execute([$key, $value]);
         }
         if(!is_dir($privateRoot)&&!mkdir($privateRoot,0750,true))throw new RuntimeException('Private directory is not writable.');

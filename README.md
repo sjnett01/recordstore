@@ -35,7 +35,7 @@ The package contains no deployment credentials, SSH automation or hosting-panel-
 
 ## Backgrounds and administrator sign-in
 
-In Site Customizations, select the bundled default image, upload a background, or leave the image off. The menu and section transparency slider controls how much of the active background shows through. Fresh installations leave it off.
+In Site Customizations, select the bundled default image, upload a background, or leave the image off. The menu and section transparency slider controls how much of the active background shows through. Fresh installations start with the bundled default image.
 
 Administrators with an authenticator sign in with their password and authenticator code. Email recovery is available after password verification. Administrators without an authenticator can choose password or email code, while customer sign-in remains email-code based. Administrators may trust a browser for 30 days after authenticator verification. Signing out clears that browser's trust, and My Account can revoke all trusted browsers.
 
