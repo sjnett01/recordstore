@@ -101,14 +101,19 @@
   };
 
   const updateLoadProgress = () => {
-    if (activeObjectUrl) {
+    if (activeObjectUrl && cachedPreviewSource === activePreviewUrl) {
       setLoadProgress(100);
+      setLoadMode(activeIsFullTrack, true);
       return;
     }
+    // During a full fetch the byte counter owns the progress display.
+    if (audio.getAttribute('src') !== activePreviewUrl) return;
     const d = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
     let buffered = 0;
-    if (d && audio.buffered.length) buffered = Math.min(d, audio.buffered.end(audio.buffered.length - 1));
-    const percent = d ? Math.max(0, Math.min(100, Math.round((buffered / d) * 100))) : 0;
+    for (let i = 0; d && i < audio.buffered.length; i++) {
+      buffered += Math.max(0, Math.min(d, audio.buffered.end(i)) - audio.buffered.start(i));
+    }
+    const percent = d ? Math.min(99, Math.floor((buffered / d) * 100)) : 0;
     const fullyBuffered = d > 0 && buffered >= d - 0.05;
     setLoadProgress(fullyBuffered ? 100 : percent);
     if (fullyBuffered) setLoadMode(activeIsFullTrack, true);
@@ -170,23 +175,24 @@
 
   const startPreviewCache = src => {
     if (previewLoadController) previewLoadController.abort();
-    previewLoadController = new AbortController();
+    const controller = previewLoadController = new AbortController();
     cachedPreviewSource = '';
     usingCachedPreview = false;
 
     previewCachePromise = fetch(src, {
       credentials: 'same-origin',
       cache: 'force-cache',
-      signal: previewLoadController.signal
+      signal: controller.signal
     }).then(response => {
       if (!response.ok) throw new Error(`Preview request failed (${response.status})`);
       return response.blob();
     }).then(blob => {
       if (!blob.size) throw new Error('Preview response was empty.');
-      if (src !== activePreviewUrl) return '';
+      if (controller.signal.aborted || src !== activePreviewUrl) return '';
       releaseObjectUrl();
       activeObjectUrl = URL.createObjectURL(blob);
       cachedPreviewSource = src;
+      updateLoadProgress();
       return activeObjectUrl;
     }).catch(error => {
       if (error && error.name !== 'AbortError') console.warn('Application background preview cache failed:', error);
@@ -199,8 +205,8 @@
   const loadFullTrack = async (src, fullTrack) => {
     setLoadMode(fullTrack, false);
     if (previewLoadController) previewLoadController.abort();
-    previewLoadController = new AbortController();
-    const response = await fetch(src, {credentials: 'same-origin', cache: 'no-store', signal: previewLoadController.signal});
+    const controller = previewLoadController = new AbortController();
+    const response = await fetch(src, {credentials: 'same-origin', cache: fullTrack ? 'no-store' : 'force-cache', signal: controller.signal});
     if (!response.ok) throw new Error(`Master request failed (${response.status})`);
     const total = Number(response.headers.get('Content-Length') || 0);
     const reader = response.body.getReader();
@@ -211,10 +217,11 @@
       if (part.done) break;
       chunks.push(part.value);
       loaded += part.value.byteLength;
-      if (total) setLoadProgress((loaded / total) * 100);
+      if (total && !controller.signal.aborted) setLoadProgress(Math.min(99, Math.floor((loaded / total) * 100)));
     }
     const blob = new Blob(chunks, {type: response.headers.get('Content-Type') || 'audio/mpeg'});
     if (!blob.size) throw new Error('Master response was empty.');
+    controller.signal.throwIfAborted();
     setLoadProgress(100);
     setLoadMode(fullTrack, true);
     activeObjectUrl = URL.createObjectURL(blob);
@@ -488,7 +495,7 @@
     if (!button) return;
     event.preventDefault();
     try { await loadTrack(button); }
-    catch (error) { console.warn('Preview playback failed:', error); state.textContent = 'ERROR'; }
+    catch (error) { if (error.name !== 'AbortError') { console.warn('Preview playback failed:', error); state.textContent = 'ERROR'; } }
   });
 
   audio.addEventListener('play', async () => {
@@ -607,6 +614,8 @@
     previewCachePromise = null;
     cachedPreviewSource = '';
     usingCachedPreview = false;
+    setLoadMode(false, false);
+    setLoadProgress(0);
     audio.src = activePreviewUrl;
     audio.load();
     try {
