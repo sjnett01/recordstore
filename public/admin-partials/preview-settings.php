@@ -19,14 +19,20 @@ $validatedTools = $automaticPreviews && ($previewSettings['mode'] ?? '') === 'au
             <dl>
                 <?php foreach (['ffmpeg'=>'FFmpeg','ffprobe'=>'FFprobe'] as $key=>$name):
                     $path=$previewToolTest['paths'][$key];
-                    $status=$previewToolTest[$key] ? 'Passed' : ($path==='' ? 'Not found' : (empty($previewToolTest['tested'][$key]) ? 'Not tested' : 'Failed'));
+                    $status=$previewToolTest['checks'][$key] ?? ($path==='' ? 'Not found' : 'Not tested');
                 ?>
                     <dt><?=e($name)?> — <?=e($status)?></dt>
                     <dd><code><?=e($path ?: 'No executable detected')?></code></dd>
                 <?php endforeach; ?>
             </dl>
             <?php if ($previewToolTest['errors']): ?><p><?=e(implode(' ', $previewToolTest['errors']))?></p><?php endif; ?>
+            <?php if (!empty($previewToolTest['verified_preview'])): ?>
+                <p>FFmpeg encoded a temporary AAC/M4A preview and FFprobe verified it.</p>
+            <?php elseif ($previewToolTest['ffprobe'] && !$previewToolTest['ffmpeg']): ?>
+                <p>FFprobe read the test WAV, but there was no M4A to verify.</p>
+            <?php endif; ?>
             <small>No settings were saved. The preview mode is unchanged.</small>
+            <p><small>This checks what the website’s PHP worker can see and run. If automatic previews are blocked by your hosting plan, use Manual preview upload or ask your host to make both tools available to PHP.</small></p>
         </div>
     <?php elseif ($automaticPreviews): ?>
         <div class="wide" aria-label="Audio tool detection">
