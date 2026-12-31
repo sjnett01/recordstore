@@ -117,6 +117,13 @@ body:has(.admin-shell) .admin-workspace .report-wide{display:none}
   margin:0;
   flex:none;
 }
+
+/* Ordinary links use the theme colour; component selectors take precedence. */
+a:where([href]:not(.brand)){color:var(--link-colour,#be9cff)}
+a:where([href]:not(.brand):is(:hover,:focus-visible)){color:var(--link-hover-colour,#ddc9ff)}
+.preview-maker-download{font-size:inherit;font-weight:inherit;text-decoration:underline;text-underline-offset:.18em}
+.preview-maker-download:hover,.preview-maker-download:focus-visible{text-decoration-thickness:.12em}
+.preview-maker-download:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .catalogue-track-row .catalogue-play:hover,
 .catalogue-track-row .catalogue-play.playing{
   opacity:1;

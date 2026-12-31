@@ -130,9 +130,11 @@ function apply_audio_metadata(string $path,string $artist,string $title,?string 
     $tags=audio_metadata_tags($path);if($tags){$matches=strcasecmp(trim((string)($tags['artist']??'')),trim($artist))===0&&strcasecmp(trim((string)($tags['title']??'')),trim($title))===0;if($genre!==null&&$genre!=='' )$matches=$matches&&strcasecmp(trim((string)($tags['genre']??'')),trim($genre))===0;if($bpm)$matches=$matches&&preg_match('/^'.preg_quote((string)$bpm,'/').'$/',(string)($tags['tbpm']??''));if(!$matches)throw new RuntimeException('The stored MP3 metadata could not be verified.');}
 }
 
-function standardize_stored_audio(array $stored,string $artist,string $title,?string $genre,?int $bpm,?string $mixName=null): array {
+function standardize_stored_audio(array $stored,string $artist,string $title,?string $genre,?int $bpm,?string $mixName=null,bool $creditResolved=false): array {
+    if (!$creditResolved) {
     $trackId=(int)($_POST['id']??0);if($trackId>0){try{$st=$GLOBALS['pdo']->prepare('SELECT a.name FROM track_artists ta JOIN artists a ON a.id=ta.artist_id WHERE ta.track_id=? ORDER BY ta.sort_order,ta.artist_id');$st->execute([$trackId]);$names=$st->fetchAll(PDO::FETCH_COLUMN);if($names)$artist=implode(' x ',array_map('strval',$names));}catch(Throwable $ignored){}}
     if(!empty($_POST['artist_ids'])&&is_array($_POST['artist_ids'])){try{$ids=array_values(array_unique(array_filter(array_map('intval',$_POST['artist_ids']))));if($ids){$ph=implode(',',array_fill(0,count($ids),'?'));$st=$GLOBALS['pdo']->prepare("SELECT id,name FROM artists WHERE id IN ($ph)");$st->execute($ids);$byId=[];foreach($st->fetchAll() as $row)$byId[(int)$row['id']]=(string)$row['name'];$ordered=[];foreach($ids as $id)if(isset($byId[$id]))$ordered[]=$byId[$id];if($ordered)$artist=implode(' x ',$ordered);}}catch(Throwable $ignored){}}
+    }
     if (($GLOBALS['config']['app']['preview_mode'] ?? 'auto') !== 'manual') apply_audio_metadata((string)$stored['master_full_path'],$artist,$title,$genre,$bpm,$mixName);
     $extension=pathinfo((string)($stored['master_path']??$stored['file_name']??''),PATHINFO_EXTENSION)?:'mp3';
     $stored['file_name']=standardized_track_filename($artist,$title,$mixName,$extension);
@@ -141,7 +143,7 @@ function standardize_stored_audio(array $stored,string $artist,string $title,?st
 
 function site_theme(): array {
     global $config;
-    return ['bg'=>store_setting('theme_bg','#07090e')?:'#07090e','panel'=>store_setting('theme_panel','#10141b')?:'#10141b','text'=>store_setting('theme_text','#f7f8fb')?:'#f7f8fb','muted'=>store_setting('theme_muted','#8f98a8')?:'#8f98a8','accent'=>store_setting('theme_accent','#7b3cff')?:'#7b3cff','accent2'=>store_setting('theme_accent2','#a35bff')?:'#a35bff','font'=>store_setting('theme_font','Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif')?:'Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif','heading_font'=>store_setting('theme_heading_font','Inter')?:'Inter','ui_font'=>store_setting('theme_ui_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','mono_font'=>store_setting('theme_mono_font','ui-monospace,SFMono-Regular,Consolas,monospace')?:'ui-monospace,SFMono-Regular,Consolas,monospace','display_font'=>store_setting('theme_display_font',store_setting('theme_heading_font','Inter')?:'Inter')?:'Inter','section_font'=>store_setting('theme_section_font',store_setting('theme_heading_font','Inter')?:'Inter')?:'Inter','card_font'=>store_setting('theme_card_font',store_setting('theme_heading_font','Inter')?:'Inter')?:'Inter','meta_font'=>store_setting('theme_meta_font',store_setting('theme_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','label_font'=>store_setting('theme_label_font',store_setting('theme_ui_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','button_font'=>store_setting('theme_button_font',store_setting('theme_ui_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','default_artwork'=>store_setting('theme_default_artwork','')?:''];
+    return ['bg'=>store_setting('theme_bg','#07090e')?:'#07090e','panel'=>store_setting('theme_panel','#10141b')?:'#10141b','text'=>store_setting('theme_text','#f7f8fb')?:'#f7f8fb','muted'=>store_setting('theme_muted','#8f98a8')?:'#8f98a8','accent'=>store_setting('theme_accent','#7b3cff')?:'#7b3cff','link_colour'=>store_setting('theme_link_colour','#be9cff')?:'#be9cff','link_hover_colour'=>store_setting('theme_link_hover_colour','#ddc9ff')?:'#ddc9ff','accent2'=>store_setting('theme_accent2','#a35bff')?:'#a35bff','font'=>store_setting('theme_font','Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif')?:'Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif','heading_font'=>store_setting('theme_heading_font','Inter')?:'Inter','ui_font'=>store_setting('theme_ui_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','mono_font'=>store_setting('theme_mono_font','ui-monospace,SFMono-Regular,Consolas,monospace')?:'ui-monospace,SFMono-Regular,Consolas,monospace','display_font'=>store_setting('theme_display_font',store_setting('theme_heading_font','Inter')?:'Inter')?:'Inter','section_font'=>store_setting('theme_section_font',store_setting('theme_heading_font','Inter')?:'Inter')?:'Inter','card_font'=>store_setting('theme_card_font',store_setting('theme_heading_font','Inter')?:'Inter')?:'Inter','meta_font'=>store_setting('theme_meta_font',store_setting('theme_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','label_font'=>store_setting('theme_label_font',store_setting('theme_ui_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','button_font'=>store_setting('theme_button_font',store_setting('theme_ui_font','Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif')?:'Inter,ui-sans-serif,system-ui,sans-serif','default_artwork'=>store_setting('theme_default_artwork','')?:''];
 }
 function site_name(): string {
     global $config;
@@ -185,10 +187,10 @@ function layout_header(string $title=''): void {
     global $config,$pdo;
     $u=user(); $cartCount=cart_count(); $page=current_path(); $name=site_name(); $shellState=$u ? 'user-'.(int)$u['id'].'-'.(!empty($u['is_admin'])?'admin':'customer').'-'.(!empty($u['is_artist'])?'artist':'shopper') : 'guest'; $metaContext=$GLOBALS['page_meta']??[]; $metaTitle=$title ? $title.' | '. $name : $name; $requestPath=(string)(parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)??'/'); $canonicalUrl=url(ltrim($requestPath,'/')); $metaDescription=(string)($metaContext['description']??($title ? $title.' on '. $name : $name.' digital music store')); $metaImage=(string)($metaContext['image']??url('assets/images/brand-orb.svg')); $metaImageAlt=(string)($metaContext['image_alt']??$metaTitle); $metaImageType=(string)($metaContext['image_type']??'image/svg+xml'); $metaType=(string)($metaContext['type']??'website'); $metaStructured=$metaContext['structured']??null;
     ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="<?=e(site_theme()['bg'])?>"><style>:root{--bg:<?=e(site_theme()['bg'])?>;--panel:<?=e(site_theme()['panel'])?>;--text:<?=e(site_theme()['text'])?>;--muted:<?=e(site_theme()['muted'])?>;--purple:<?=e(site_theme()['accent'])?>;--purple2:<?=e(site_theme()['accent2'])?>;font-family:<?=e(site_theme()['font'])?>;--heading-font:<?=e(site_theme()['heading_font'])?>;--ui-font:<?=e(site_theme()['ui_font'])?>;--mono-font:<?=e(site_theme()['mono_font'])?>;--display-font:<?=e(site_theme()['display_font'])?>;--section-font:<?=e(site_theme()['section_font'])?>;--card-font:<?=e(site_theme()['card_font'])?>;--meta-font:<?=e(site_theme()['meta_font'])?>;--label-font:<?=e(site_theme()['label_font'])?>;--button-font:<?=e(site_theme()['button_font'])?>}.hero h1{font-family:var(--display-font)}.section-title h1,.section-title h2{font-family:var(--section-font)}.release-info h3,.track-row h3{font-family:var(--card-font)}.hero p,.release-info p,.track-row small,.player-meta span{font-family:var(--meta-font)}.kicker,.eyebrow,.nav{font-family:var(--label-font)}.button,button{font-family:var(--button-font)}input,textarea,select{font-family:var(--ui-font)}h1,h2,h3{font-family:var(--heading-font)}code{font-family:var(--mono-font)}</style><meta name="description" content="<?=e($metaDescription)?>"><link rel="canonical" href="<?=e($canonicalUrl)?>"><meta property="og:site_name" content="<?=e($name)?>"><meta property="og:locale" content="en_GB"><meta property="og:title" content="<?=e($metaTitle)?>"><meta property="og:description" content="<?=e($metaDescription)?>"><meta property="og:url" content="<?=e($canonicalUrl)?>"><meta property="og:type" content="<?=e($metaType)?>"><meta property="og:image" content="<?=e($metaImage)?>"><meta property="og:image:alt" content="<?=e($metaImageAlt)?>"><meta property="og:image:type" content="<?=e($metaImageType)?>"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="<?=e($metaTitle)?>"><meta name="twitter:description" content="<?=e($metaDescription)?>"><meta name="twitter:image" content="<?=e($metaImage)?>"><?php if($metaStructured):?><script type="application/ld+json"><?=json_encode($metaStructured,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP)?></script><?php endif;?><script>window.pagespeed=window.pagespeed||{};window.pagespeed.CriticalImages=window.pagespeed.CriticalImages||{checkImageForCriticality:function(){}};</script>
+    <meta name="theme-color" content="<?=e(site_theme()['bg'])?>"><style>:root{--bg:<?=e(site_theme()['bg'])?>;--panel:<?=e(site_theme()['panel'])?>;--text:<?=e(site_theme()['text'])?>;--muted:<?=e(site_theme()['muted'])?>;--link-colour:<?=e(site_theme()['link_colour'])?>;--link-hover-colour:<?=e(site_theme()['link_hover_colour'])?>;--purple:<?=e(site_theme()['accent'])?>;--purple2:<?=e(site_theme()['accent2'])?>;font-family:<?=e(site_theme()['font'])?>;--heading-font:<?=e(site_theme()['heading_font'])?>;--ui-font:<?=e(site_theme()['ui_font'])?>;--mono-font:<?=e(site_theme()['mono_font'])?>;--display-font:<?=e(site_theme()['display_font'])?>;--section-font:<?=e(site_theme()['section_font'])?>;--card-font:<?=e(site_theme()['card_font'])?>;--meta-font:<?=e(site_theme()['meta_font'])?>;--label-font:<?=e(site_theme()['label_font'])?>;--button-font:<?=e(site_theme()['button_font'])?>}.hero h1{font-family:var(--display-font)}.section-title h1,.section-title h2{font-family:var(--section-font)}.release-info h3,.track-row h3{font-family:var(--card-font)}.hero p,.release-info p,.track-row small,.player-meta span{font-family:var(--meta-font)}.kicker,.eyebrow,.nav{font-family:var(--label-font)}.button,button{font-family:var(--button-font)}input,textarea,select{font-family:var(--ui-font)}h1,h2,h3{font-family:var(--heading-font)}code{font-family:var(--mono-font)}</style><meta name="description" content="<?=e($metaDescription)?>"><link rel="canonical" href="<?=e($canonicalUrl)?>"><meta property="og:site_name" content="<?=e($name)?>"><meta property="og:locale" content="en_GB"><meta property="og:title" content="<?=e($metaTitle)?>"><meta property="og:description" content="<?=e($metaDescription)?>"><meta property="og:url" content="<?=e($canonicalUrl)?>"><meta property="og:type" content="<?=e($metaType)?>"><meta property="og:image" content="<?=e($metaImage)?>"><meta property="og:image:alt" content="<?=e($metaImageAlt)?>"><meta property="og:image:type" content="<?=e($metaImageType)?>"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="<?=e($metaTitle)?>"><meta name="twitter:description" content="<?=e($metaDescription)?>"><meta name="twitter:image" content="<?=e($metaImage)?>"><?php if($metaStructured):?><script type="application/ld+json"><?=json_encode($metaStructured,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP)?></script><?php endif;?><script>window.pagespeed=window.pagespeed||{};window.pagespeed.CriticalImages=window.pagespeed.CriticalImages||{checkImageForCriticality:function(){}};</script>
     <title><?=e($metaTitle)?></title>
     <link rel="icon" href="<?=e(asset_url('assets/images/favicon.svg'))?>" type="image/svg+xml">
-    <link rel="stylesheet" href="<?=e(asset_url('assets/css/app.css?v=1.13.68'))?>"></head><body<?php if (($background = site_background_url()) !== null): ?> style="--site-surface-opacity:<?=100 - site_background_transparency()?>%"<?php endif; ?> data-preview-analytics-url="<?=e(url('preview-analytics.php'))?>" data-app-name="<?=e($name)?>" data-store-key="<?=e(store_identifier($name))?>">
+    <link rel="stylesheet" href="<?=e(asset_url('assets/css/app.css?v=1.13.73'))?>"></head><body<?php if (($background = site_background_url()) !== null): ?> style="--site-surface-opacity:<?=100 - site_background_transparency()?>%"<?php endif; ?> data-preview-analytics-url="<?=e(url('preview-analytics.php'))?>" data-app-name="<?=e($name)?>" data-store-key="<?=e(store_identifier($name))?>">
     <?php if ($background !== null): ?>
       <img class="site-backdrop" src="<?=e($background)?>" alt="" aria-hidden="true" fetchpriority="low">
     <?php endif; ?>
@@ -233,7 +235,7 @@ function layout_footer(): void { ?>
       </div>
       <div class="player-controls"><button id="playerBack" class="player-icon" aria-label="Restart preview" title="Restart">↶</button><button id="playerToggle" class="player-toggle" aria-label="Play or pause preview">▶</button><button id="playerMute" class="player-icon" aria-label="Mute preview" title="Mute">◕</button></div><button id="playerClose" class="player-close" type="button" aria-label="Close preview player" title="Close preview player">×</button>
     </div>
-    <script src="<?=e(asset_url('assets/js/app.js?v=1.13.62'))?>"></script><script src="<?=e(asset_url('assets/js/player.js?v=1.13.68'))?>"></script></body></html><?php }
+    <script src="<?=e(asset_url('assets/js/app.js?v=1.13.70'))?>"></script><script src="<?=e(asset_url('assets/js/player.js?v=1.13.68'))?>"></script></body></html><?php }
 
 function track_artwork_path(array $t): ?string {
     return $t['track_artwork_path'] ?? $t['artwork_path'] ?? $t['release_artwork_path'] ?? null;
@@ -335,7 +337,7 @@ function recordstore_transition_effects(): array {
     return $effects;
 }
 
-function generate_preview_from_master(string $masterPath, array $starts): array {
+function generate_preview_from_master(string $masterPath, array $starts, string $title, string $artist): array {
     global $config;
     if (count($starts) !== 3) throw new RuntimeException('Choose exactly three preview start points.');
     if (!is_file($masterPath) || !is_readable($masterPath)) throw new RuntimeException('Stored master file is missing or unreadable.');
@@ -387,7 +389,7 @@ function generate_preview_from_master(string $masterPath, array $starts): array 
         $tmp[] = $concat;
         $lines = array_map(static fn($p) => "file '".str_replace("'", "'\\''", $p)."'", $concatParts);
         file_put_contents($concat, implode("\n", $lines)."\n");
-        run_ffmpeg(['-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',$concat,'-vn','-codec:a','aac','-b:a','192k','-ar','44100','-ac','2','-t','90','-af','afade=t=in:st=0:d=5,afade=t=out:st=85:d=5','-movflags','+faststart','-metadata','title='.site_name().' 90 Second Preview',$previewPath]);
+        run_ffmpeg(['-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',$concat,'-vn','-codec:a','aac','-b:a','192k','-ar','44100','-ac','2','-t','90','-af','afade=t=in:st=0:d=5,afade=t=out:st=85:d=5','-movflags','+faststart','-map_metadata','-1','-metadata','title='.$title,'-metadata','artist='.$artist,$previewPath]);
         @chmod($previewPath, 0644);
     } catch (Throwable $e) {
         @unlink($previewPath);
@@ -402,7 +404,7 @@ function generate_preview_from_master(string $masterPath, array $starts): array 
     ];
 }
 
-function regenerate_preview_from_stored_master(string $masterRelativePath, array $starts): array {
+function regenerate_preview_from_stored_master(string $masterRelativePath, array $starts, string $title, string $artist): array {
     global $config;
     $masterRoot = realpath(rtrim($config['paths']['masters'], '/'));
     if (!$masterRoot) throw new RuntimeException('Private masters directory is unavailable.');
@@ -410,7 +412,7 @@ function regenerate_preview_from_stored_master(string $masterRelativePath, array
     if (!$candidate || !str_starts_with($candidate, $masterRoot.DIRECTORY_SEPARATOR) || !is_file($candidate)) {
         throw new RuntimeException('The stored master for this track could not be found.');
     }
-    return generate_preview_from_master($candidate, $starts);
+    return generate_preview_from_master($candidate, $starts, $title, $artist);
 }
 
 function store_uploaded_manual_preview(array $file): array {
@@ -421,7 +423,7 @@ function store_uploaded_manual_preview(array $file): array {
     $root=rtrim($config['paths']['previews'],'/'); if(!is_dir($root)&&!mkdir($root,0755,true)) throw new RuntimeException('Preview directory is unavailable.'); if(!is_writable($root)) throw new RuntimeException('Preview directory is not writable by PHP-FPM.'); $name=bin2hex(random_bytes(16)).'-preview.'.$allowed[$mime]; $path=$root.'/'.$name; if(!move_uploaded_file($file['tmp_name'],$path)) throw new RuntimeException('Could not move the preview into public storage.'); @chmod($path,0644); return ['preview_path'=>$name,'preview_full_path'=>$path];
 }
 
-function store_uploaded_master_and_preview(array $file, array $starts, ?array $manualPreview=null): array {
+function store_uploaded_master_and_preview(array $file, array $starts, array $manualPreview, string $title, string $artist): array {
     global $config;
     $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
     if ($error !== UPLOAD_ERR_OK) throw new RuntimeException(audio_upload_error_message($error));
@@ -456,7 +458,7 @@ function store_uploaded_master_and_preview(array $file, array $starts, ?array $m
     @chmod($masterPath, 0640);
 
     try {
-        $preview = (($config['app']['preview_mode'] ?? 'auto') === 'manual') ? store_uploaded_manual_preview($manualPreview ?? []) : generate_preview_from_master($masterPath, $starts);
+        $preview = (($config['app']['preview_mode'] ?? 'auto') === 'manual') ? store_uploaded_manual_preview($manualPreview) : generate_preview_from_master($masterPath, $starts, $title, $artist);
     } catch (Throwable $e) {
         @unlink($masterPath);
         throw $e;

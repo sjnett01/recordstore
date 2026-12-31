@@ -461,19 +461,56 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('select[data-artist-picker][multiple],select[name="artist_ids[]"][multiple]').forEach(function (select) {
     if (select.dataset.artistPickerReady) return;
     select.dataset.artistPickerReady = '1';
+    Array.from(select.options).filter(option => option.value === '').forEach(option => option.remove());
+    const requireArtist = select.required || select.form?.matches('.track-upload-form');
+    select.required = false;
+    const newArtistOption = Array.from(select.options).find(option => option.value === 'new');
+    const newArtistField = newArtistOption ? select.form?.querySelector('[data-new-artist-field]') : null;
+    const newArtistInput = newArtistField?.querySelector('input');
+    if(newArtistInput) newArtistInput.type='hidden';
     const wrapper = document.createElement('div'); wrapper.className = 'artist-picker';
     select.parentNode.insertBefore(wrapper, select); wrapper.appendChild(select); select.classList.add('artist-picker-source'); select.style.display = 'none';
     const search = document.createElement('input'); search.type = 'search'; search.className = 'artist-picker-search'; search.placeholder = 'Search artists…'; search.autocomplete = 'off'; search.setAttribute('aria-label', 'Search artists');
     const selectedBox = document.createElement('div'); selectedBox.className = 'artist-picker-selected';
     const inputShell = document.createElement('div'); inputShell.className = 'artist-picker-input'; inputShell.append(selectedBox, search);
     const list = document.createElement('div'); list.className = 'artist-picker-list'; list.setAttribute('role', 'listbox');
+    let dropdownActive = false;
+    let namingArtist = false;
     const options = Array.from(select.options).map(function (option) { const item=document.createElement('button'); item.type='button'; item.className='artist-picker-option'; item.dataset.artistName=option.textContent.trim().toLocaleLowerCase(); item.textContent=option.textContent.trim(); item.addEventListener('click',function(){option.selected=true;search.value='';render();search.focus();}); list.appendChild(item); return {option:option,item:item}; });
     function render(){
+      const creating=Boolean(newArtistInput&&newArtistOption.selected);
+      if(creating!==namingArtist){
+        namingArtist=creating;
+        search.value=creating?newArtistInput.value:'';
+        search.type=creating?'text':'search';
+        search.placeholder=creating?'Enter new artist name…':'Search artists…';
+        search.setAttribute('aria-label',creating?'New artist name':'Search artists');
+        if(creating)search.maxLength=160;
+        else search.removeAttribute('maxlength');
+      }
       selectedBox.replaceChildren();
       Array.from(select.selectedOptions).forEach(function(option){const chip=document.createElement('span');chip.className='artist-picker-chip';chip.append(document.createTextNode(option.textContent.trim()));const remove=document.createElement('button');remove.type='button';remove.className='artist-picker-remove';remove.textContent='×';remove.title='Remove '+option.textContent.trim();remove.addEventListener('click',function(){option.selected=false;render();});chip.appendChild(remove);selectedBox.appendChild(chip);});
-      const query=search.value.trim().toLocaleLowerCase();let visible=0;options.forEach(function(entry){const match=!entry.option.selected&&query!==''&&entry.item.dataset.artistName.includes(query);entry.item.hidden=!match;if(match)visible++;});list.hidden=visible===0||query==='';select.dispatchEvent(new Event('change',{bubbles:true}));
+      const query=search.value.trim().toLocaleLowerCase();
+      let visible=0;
+      options.forEach(function(entry){
+        const match=!creating&&dropdownActive&&!entry.option.selected&&(entry.option===newArtistOption||(query!==''&&entry.item.dataset.artistName.includes(query)));
+        entry.item.hidden=!match;
+        if(match)visible++;
+      });
+      list.hidden=visible===0;
+      if(newArtistInput){
+        newArtistField.hidden=true;
+        newArtistField.style.display='none';
+        newArtistInput.disabled=!creating;
+        if(creating)newArtistInput.value=search.value;
+      }
+      search.setCustomValidity(creating&&!search.value.trim()?'Enter the new artist name.':requireArtist&&!select.selectedOptions.length?'Choose at least one artist.':'');
+      select.dispatchEvent(new Event('change',{bubbles:true}));
     }
-    search.addEventListener('focus',render); search.addEventListener('input',render); search.addEventListener('blur',function(){setTimeout(render,150);}); wrapper.insertBefore(inputShell,select); wrapper.insertBefore(list,select); render();
+    search.addEventListener('focus',function(){dropdownActive=true;render();});
+    search.addEventListener('input',render);
+    wrapper.addEventListener('focusout',function(event){if(!wrapper.contains(event.relatedTarget)){dropdownActive=false;render();}});
+    wrapper.insertBefore(inputShell,select); wrapper.insertBefore(list,select); render();
   });
 });
 

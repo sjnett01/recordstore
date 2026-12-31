@@ -33,6 +33,14 @@ For a new installation, upload the package to the document root and open the sit
 
 The package contains no deployment credentials, SSH automation or hosting-panel-specific scripts. Configure the database and application settings through the installer.
 
+## Manual previews on Windows
+
+When preview generation is set to Manual preview upload, open **Admin → Tracks** and download **RecordStore Preview Maker** beside the preview field. Extract the whole ZIP on a Windows 10 or 11 x64 PC, open the app, choose a WAV or MP3 master and set three section start times. Upload the resulting M4A alongside the master. It uses the same four transition effects as the automatic builder, choosing two different ones at random for every preview. The app includes FFmpeg and FFprobe and processes everything on the PC.
+
+The Windows app and packaging scripts are in `tools/preview-maker`. The downloadable ZIP includes its FFmpeg licence, corresponding source and build recipe.
+
+After installation, switch modes in **Admin → Settings → Preview Settings**. Automatic mode tests FFmpeg and FFprobe before saving. Tools are detected in standard locations or from paths already configured in the private application config. Existing previews are left unchanged.
+
 ## Backgrounds and administrator sign-in
 
 In Site Customizations, select the bundled default image, upload a background, or leave the image off. The menu and section transparency slider controls how much of the active background shows through. Fresh installations start with the bundled default image.

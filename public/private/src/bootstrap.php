@@ -72,3 +72,14 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 require_once __DIR__.'/functions.php';
+require_once __DIR__.'/audio-tools.php';
+$previewSettings = json_decode(store_setting('preview_generation', '') ?? '', true);
+if (is_array($previewSettings)) {
+    if (($previewSettings['mode'] ?? '') === 'manual') {
+        $config['app']['preview_mode'] = 'manual';
+    } elseif (($previewSettings['mode'] ?? '') === 'auto' && !empty($previewSettings['ffmpeg']) && !empty($previewSettings['ffprobe'])) {
+        $config['app']['preview_mode'] = 'auto';
+        $config['app']['ffmpeg_path'] = $previewSettings['ffmpeg'];
+        $config['app']['ffprobe_path'] = $previewSettings['ffprobe'];
+    }
+}
