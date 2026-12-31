@@ -30,7 +30,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 $settings += ['ffmpeg'=>$result['ffmpeg'],'ffprobe'=>$result['ffprobe']];
             }
             set_store_setting('preview_generation',json_encode($settings,JSON_THROW_ON_ERROR));
-            admin_go('preview-settings','Preview settings saved.');
+            admin_go('preview-settings',$mode==='auto'?'Automatic previews enabled.':'Manual preview upload enabled.');
         }
         if ($action === 'background_transparency_save') {
             $transparency = filter_var($_POST['background_transparency'] ?? null, FILTER_VALIDATE_INT, [
