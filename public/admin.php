@@ -1,7 +1,8 @@
 <?php
 require __DIR__.'/app-bootstrap.php';
 $u=require_admin();
-$pdo->exec('UPDATE artists a JOIN users owner ON owner.id=a.owner_user_id SET a.paypal_email=owner.paypal_email,a.paypal_email_updated_at=owner.paypal_email_updated_at');
+$testingPreviewTools = $_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='preview_settings_test';
+if (!$testingPreviewTools) $pdo->exec('UPDATE artists a JOIN users owner ON owner.id=a.owner_user_id SET a.paypal_email=owner.paypal_email,a.paypal_email_updated_at=owner.paypal_email_updated_at');
 function admin_go(string $section,string $message='',bool $error=false):never{if($message!=='')$_SESSION['admin_flash']=['message'=>$message,'error'=>$error];redirect('admin.php?section='.rawurlencode($section));}
 function admin_unlink_artwork(?string $relative):void{global $config;if(!$relative)return;$root=realpath($config['paths']['artwork']);$path=realpath(rtrim($config['paths']['artwork'],'/').'/'.ltrim($relative,'/'));if($root&&$path&&str_starts_with($path,$root.DIRECTORY_SEPARATOR)&&is_file($path))@unlink($path);}
 function admin_unlink_private(?string $relative,string $key):void{global $config;if(!$relative||empty($config['paths'][$key]))return;$root=realpath($config['paths'][$key]);$path=realpath(rtrim($config['paths'][$key],'/').'/'.ltrim($relative,'/'));if($root&&$path&&str_starts_with($path,$root.DIRECTORY_SEPARATOR)&&is_file($path))@unlink($path);}
@@ -18,6 +19,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }
     require_csrf();$action=$_POST['action']??'';if(isset($_POST['paypal_refund_order']))$action='paypal_refund_order';
     try{
+        if ($action === 'preview_settings_test') {
+            $section = 'preview-settings';
+            $previewToolTest = recordstore_probe_audio_tools((string)($config['app']['ffmpeg_path']??''), (string)($config['app']['ffprobe_path']??''));
+        }
         if ($action === 'preview_settings_save') {
             $mode = $_POST['preview_mode'] ?? '';
             if (!in_array($mode, ['manual','auto'], true)) throw new RuntimeException('Choose a valid preview mode.');
