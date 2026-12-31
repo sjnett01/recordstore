@@ -418,7 +418,7 @@ document.addEventListener('click',function(e){if(window.innerWidth>820)return;co
 
 // Searchable collaborative artist picker. The native multiple select remains
 // in the form as the submission and no-JavaScript fallback.
-document.addEventListener('DOMContentLoaded', function () {
+function initArtistPickers() {
   document.querySelectorAll('.review-preview-button').forEach(function (button) {
     const textNode = Array.from(button.childNodes).find(function (node) { return node.nodeType === Node.TEXT_NODE && node.nodeValue.trim(); });
     if (textNode) textNode.nodeValue = ' Play master track';
@@ -427,7 +427,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const artistInput = document.querySelector('.artist-submit-panel input[name="artist_name"]');
   if (artistInput) {
     const artistLabel = artistInput.closest('label');
-    if (artistLabel) {
+    if (artistLabel && !artistLabel.querySelector('.artist-field-tooltip')) {
       artistLabel.title = 'Enter all contributing artist(s)';
       if (artistLabel.firstChild && artistLabel.firstChild.nodeType === Node.TEXT_NODE) artistLabel.firstChild.nodeValue = 'Artist(s) ';
       const hint = document.createElement('span');
@@ -512,7 +512,9 @@ document.addEventListener('DOMContentLoaded', function () {
     wrapper.addEventListener('focusout',function(event){if(!wrapper.contains(event.relatedTarget)){dropdownActive=false;render();}});
     wrapper.insertBefore(inputShell,select); wrapper.insertBefore(list,select); render();
   });
-});
+}
+document.addEventListener('DOMContentLoaded', initArtistPickers);
+document.addEventListener('app:navigated', initArtistPickers);
 
 document.addEventListener('click',function(e){
   const link=closestElement(e.target, '.admin-nav-submenu a,.nav-submenu a');
